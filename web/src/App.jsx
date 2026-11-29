@@ -1,10 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-const auctions = [
-  { id: 1, crop: "Wheat", price: 2400 },
-  { id: 2, crop: "Millet", price: 2500 },
-  { id: 3, crop: "Rice", price: 3100 },
-];
+
 
 function AuctionCard({ crop, price }) {
   const [currentPrice, setCurrentPrice] = useState(price);
@@ -40,6 +36,28 @@ function AuctionCard({ crop, price }) {
 }
 
 export default function App() {
+  const [auctions, setAuctions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const res = await fetch("/auctions.json");
+        if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+        setAuctions(await res.json());
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, []);
+
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p>{error}</p>;
+
   return (
     <main>
       <h1>Crop Auctions</h1>
