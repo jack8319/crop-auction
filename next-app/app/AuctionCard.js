@@ -2,20 +2,30 @@
 
 import { useState } from "react";
 
-export default function AuctionCard({ crop, price }) {
+export default function AuctionCard({ id, crop, price }) {
   const [currentPrice, setCurrentPrice] = useState(price);
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (Number(amount) < currentPrice + 50) {
-      setError(`Bid at least ₹${currentPrice + 50}`);
-      return;
+    try {
+      const res = await fetch(`http://localhost:4000/auctions/${id}/bids`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: Number(amount) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error);
+        return;
+      }
+      setCurrentPrice(data.price);
+      setAmount("");
+      setError("");
+    } catch {
+      setError("Could not reach the server");
     }
-    setCurrentPrice(Number(amount));
-    setAmount("");
-    setError("");
   }
 
   return (

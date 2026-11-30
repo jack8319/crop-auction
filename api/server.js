@@ -1,30 +1,45 @@
 import express from "express";
 import cors from "cors";
+import pg from "pg";
 
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
-app.use(cors());          // lets your front end call this API
-app.use(express.json());  // reads JSON request bodies
+app.use(cors());
+app.use(express.json());
 
-const auctions = [
-  { id: 1, crop: "Wheat", price: 2400 },
-  { id: 2, crop: "Millet", price: 2500 },
-  { id: 3, crop: "Rice", price: 3100 },
-];
-
-app.get("/auctions", (req, res) => res.json(auctions));
-
-app.post("/auctions/:id/bids", (req, res) => {
-  const auction = auctions.find((a) => a.id === Number(req.params.id));
-  if (!auction) return res.status(404).json({ error: "Auction not found" });
-
-  const amount = Number(req.body?.amount);
-  if (!Number.isFinite(amount) || amount < auction.price + 50) {
-    return res.status(400).json({ error: `Bid at least ₹${auction.price + 50}` });
-  }
-
-  auction.price = amount;
-  res.status(201).json(auction);
+app.get("/auctions", async (req, res) => {
+  const { rows } = await pool.query("SELECT * FROM auctions ORDER BY id");
+  res.json(rows);
 });
 
-const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => console.log(`API on http://localhost:${PORT}`));
+app.post("/auctions/:id/bids", async (req, res) => {
+  const id = Number(req.params.id);
+  const amount = Number(req.body?.amount);
+  if (!Number.isInteger(id) || !Number.isInteger(amount)) {
+    return res.status(400).json({ error: "Invalid bid" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query(
+      "UPDATE auctions SET price = $1 WHERE id = $2 AND price + 50 <= $1 RETURNING *",
+      [amount, id]
+    );
+    if (rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Bid at least ₹50 above the current price" });
+    }
+    await client.query("INSERT INTO bids (auction_id, amount) VALUES ($1, $2)", [id, amount]);
+    await client.query("COMMIT");
+    res.status(201).json(rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error(error);
+    res.status(500).json({ error: "Server error" });
+  } finally {
+    client.release();
+  }
+});
+
+app.listen(process.env.PORT || 4000, () => console.log("API running"));
