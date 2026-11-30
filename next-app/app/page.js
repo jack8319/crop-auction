@@ -1,7 +1,8 @@
 import AuctionCard from "./AuctionCard";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export default async function Home() {
-  const res = await fetch("http://localhost:4000/auctions", { cache: "no-store" });
+    const res = await fetch(`${API}/auctions`, { cache: "no-store" });
   if (!res.ok) throw new Error("Could not load auctions");
   const auctions = await res.json();
 

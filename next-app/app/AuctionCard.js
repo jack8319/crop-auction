@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export default function AuctionCard({ id, crop, price }) {
   const [currentPrice, setCurrentPrice] = useState(price);
@@ -10,7 +11,7 @@ export default function AuctionCard({ id, crop, price }) {
   async function handleSubmit(e) {
     e.preventDefault();
     try {
-      const res = await fetch(`http://localhost:4000/auctions/${id}/bids`, {
+            const res = await fetch(`${API}/auctions/${id}/bids`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: Number(amount) }),
