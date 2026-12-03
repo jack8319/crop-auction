@@ -1,11 +1,16 @@
+import http from "node:http";
 import express from "express";
 import cors from "cors";
 import pg from "pg";
+import { Server } from "socket.io";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
 
 app.get("/auctions", async (req, res) => {
   const { rows } = await pool.query("SELECT * FROM auctions ORDER BY id");
@@ -32,6 +37,7 @@ app.post("/auctions/:id/bids", async (req, res) => {
     }
     await client.query("INSERT INTO bids (auction_id, amount) VALUES ($1, $2)", [id, amount]);
     await client.query("COMMIT");
+    io.emit("bid", rows[0]); // tell every connected browser
     res.status(201).json(rows[0]);
   } catch (error) {
     await client.query("ROLLBACK");
@@ -42,4 +48,4 @@ app.post("/auctions/:id/bids", async (req, res) => {
   }
 });
 
-app.listen(process.env.PORT || 4000, () => console.log("API running"));
+server.listen(process.env.PORT || 4000, () => console.log("API running"));
